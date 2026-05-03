@@ -1,0 +1,368 @@
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+@model IEnumerable<CalendarManagementSystem.Models.Appointment>
+@{
+    DateTime startOfWeek = ViewBag.StartOfWeek;
+    int weekOffset = ViewBag.WeekOffset;
+}
+
+<style>
+    :root {
+        --primary-blue: #0284c7;
+        --light-blue: #38bdf8;
+        --success-green: #10b981;
+        --danger-red: #ef4444;
+        --soft-gray: #f0f9ff;
+        --border-color: #bae6fd;
+        --hour-height: 80px;
+    }
+    
+    .calendar-card {
+        background: #ffffff;
+        border: none;
+        border-top: 5px solid var(--light-blue);
+        border-radius: 1.5rem;
+        box-shadow: 0 20px 50px rgba(56, 189, 248, 0.2);
+        padding: 1.5rem;
+    }
+
+    .booking-icon-wrapper {
+        background: linear-gradient(135deg, #e0f2fe, #bae6fd);
+        width: 50px;
+        height: 50px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .booking-icon {
+        color: var(--primary-blue);
+    }
+
+    .btn-primary-custom {
+        background: linear-gradient(135deg, var(--light-blue), var(--primary-blue));
+        border: none;
+        color: white;
+        transition: all 0.3s ease;
+    }
+    .btn-primary-custom:hover {
+        background: linear-gradient(135deg, var(--primary-blue), #0369a1);
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(2, 132, 199, 0.3);
+    }
+    
+    .header-cell, .time-label {
+        background-color: var(--soft-gray);
+        color: #212529; /* Chữ màu đen trong khung lịch */
+        font-weight: bold;
+    }
+    
+    .today-cell {
+        background-color: #ffffff !important;
+        color: #0369a1 !important;
+        border-bottom: 3px solid var(--light-blue) !important;
+    }
+
+    /* TỐI ƯU CÁI CHUÔNG */
+    .notification-bell-wrapper {
+        position: relative;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        background: white;
+        border-radius: 8px;
+        transition: background 0.2s;
+        border: 1px solid var(--border-color);
+    }
+
+        .notification-bell-wrapper:hover {
+            background: var(--soft-gray);
+        }
+
+        /* Chuông màu xanh nhạt */
+        .notification-bell-wrapper i {
+            font-size: 1.5rem;
+            color: var(--primary-blue);
+        }
+
+    /* Số thông báo màu đỏ ở góc trên bên phải */
+    .notification-badge {
+        position: absolute;
+        top: -5px;
+        right: -5px;
+        background-color: var(--danger-red);
+        color: white;
+        font-size: 0.7rem;
+        font-weight: bold;
+        min-width: 18px;
+        height: 18px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0 4px;
+        border: 2px solid white; /* Tạo viền trắng để tách biệt với icon */
+        z-index: 5;
+    }
+
+    /* Dropdown nhắc nhở */
+    #reminderDropdown {
+        display: none;
+        width: 380px; /* Khung rộng hơn để chứa được địa điểm và thời gian kết thúc */
+        position: absolute;
+        right: 0;
+        top: 50px;
+        z-index: 1000;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        border-radius: 12px;
+        border: 1px solid var(--border-color);
+    }
+
+    #reminderList .list-group-item {
+        transition: background 0.2s;
+        cursor: default;
+    }
+
+        #reminderList .list-group-item:hover {
+            background-color: #f8f9fa;
+        }
+
+    #reminderList i {
+        vertical-align: middle;
+    }
+
+    /* GRID & ITEMS (Giữ nguyên logic của bạn nhưng tinh chỉnh màu sắc) */
+    .calendar-grid {
+        display: grid;
+        grid-template-columns: 80px repeat(7, 1fr);
+        border: 1px solid var(--border-color);
+        border-radius: 12px;
+        overflow: hidden;
+    }
+
+    .hour-cell {
+        height: var(--hour-height);
+        border-left: 1px solid var(--border-color);
+        border-bottom: 1px solid var(--border-color);
+        position: relative;
+    }
+
+    .appt-item {
+        position: absolute;
+        left: 4px;
+        right: 4px;
+        color: #212529; /* Chữ màu đen theo yêu cầu */
+        padding: 6px 10px;
+        border-radius: 8px;
+        font-size: 0.75rem;
+        z-index: 10;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        border-left: 4px solid rgba(0,0,0,0.2); /* Viền màu sẫm để nổi bật */
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        transition: 0.2s;
+    }
+
+    .appt-personal {
+        background: linear-gradient(135deg, var(--light-blue) 0%, var(--primary-blue) 100%);
+    }
+
+    .appt-group {
+        background: linear-gradient(135deg, #34d399 0%, var(--success-green) 100%); /* Màu xanh lá */
+    }
+
+    /* Hiệu ứng cho ô giờ trống */
+    .hour-cell {
+        transition: all 0.2s ease; /* Tạo độ mượt khi đổi màu */
+        position: relative;
+    }
+
+        .hour-cell:hover {
+            background-color: #e0f2fe !important; /* Đổi màu xanh nhạt khi di chuột vào */
+            border-color: var(--primary-blue);
+        }
+</style>
+
+<div class="container-fluid py-4 min-vh-100" style="background-color: #f0f8ff;">
+    <div class="calendar-card mx-auto" style="max-width: 1400px;">
+
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div class="d-flex align-items-center">
+                <div class="booking-icon-wrapper me-3 position-relative" title="Hôm nay: @DateTime.Today.ToString("dd/MM/yyyy")">
+                    <i class="bi bi-calendar booking-icon fs-3"></i>
+                    <span class="position-absolute fw-bold" style="color: var(--primary-blue); font-size: 0.9rem; top: 58%; left: 50%; transform: translate(-50%, -50%);">@DateTime.Today.Day</span>
+                </div>
+                <div>
+                    <h4 class="fw-bold text-dark m-0">Lịch cá nhân - @(User.Identity?.Name ?? "Võ Thị Nhân")</h4>
+                    <p class="small text-dark mb-1">Hệ thống quản lý lịch của Nhân</p>
+                    <div class="d-flex align-items-center mt-1">
+                        <div class="d-flex align-items-center me-3" title="Màu xanh dương hiển thị các lịch cá nhân">
+                            <span class="d-inline-block rounded-circle shadow-sm" style="width: 12px; height: 12px; background: linear-gradient(135deg, var(--light-blue), var(--primary-blue));"></span>
+                            <span class="small ms-1 fw-bold" style="color: #64748b;">Lịch cá nhân</span>
+                        </div>
+                        <div class="d-flex align-items-center" title="Màu xanh lá hiển thị các lịch có sự tham gia của nhóm">
+                            <span class="d-inline-block rounded-circle shadow-sm" style="width: 12px; height: 12px; background: linear-gradient(135deg, #34d399, var(--success-green));"></span>
+                            <span class="small ms-1 fw-bold" style="color: #64748b;">Lịch nhóm</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex gap-3 align-items-center">
+                <div class="position-relative">
+                    <div id="reminderBell" class="notification-bell-wrapper shadow-sm" onclick="toggleReminderList()">
+                        <i class="bi bi-bell"></i> <span id="reminderCount" class="notification-badge" style="display:none;">0</span>
+                    </div>
+                    <div id="reminderDropdown" class="card shadow" style="border-color: #bae6fd;">
+                        <div class="card-header fw-bold py-3" style="background-color: #f0f9ff; color: #0284c7; border-bottom: 1px solid #bae6fd;">Nhắc nhở</div>
+                        <ul id="reminderList" class="list-group list-group-flush"></ul>
+                    </div>
+                </div>
+
+                <div class="btn-group shadow-sm border rounded-pill bg-white px-1" style="border-color: #bae6fd !important;">
+                    <a asp-action="Index" asp-route-weekOffset="@(weekOffset - 1)" class="btn btn-white btn-sm border-0" style="color: #0284c7;">◄</a>
+                    <a asp-action="Index" asp-route-weekOffset="0" class="btn btn-white btn-sm border-0 fw-bold" style="color: #0284c7;">Hôm nay</a>
+                    <a asp-action="Index" asp-route-weekOffset="@(weekOffset + 1)" class="btn btn-white btn-sm border-0" style="color: #0284c7;">►</a>
+                </div>
+
+                <a asp-action="Create" class="btn btn-primary-custom rounded-pill shadow-sm px-4 fw-bold">
+                    <i class="bi bi-plus-lg"></i> Thêm lịch
+                </a>
+            </div>
+        </div>
+
+        <div class="calendar-grid">
+            <div class="header-cell d-flex align-items-center justify-content-center border-bottom"><i class="bi bi-clock"></i></div>
+            @for (int i = 0; i < 7; i++)
+            {
+                var dayDate = startOfWeek.AddDays(i);
+                <div class="header-cell text-center p-2 border-left border-bottom @(dayDate.Date == DateTime.Today ? "today-cell" : "")">
+                    <div class="small text-uppercase opacity-75">@dayDate.ToString("ddd")</div>
+                    <div class="fs-5 fw-bold">@dayDate.Day</div>
+                </div>
+            }
+
+            @for (int h = 7; h <= 20; h++)
+            {
+                <div class="time-label border-bottom border-right text-center small py-4">@h:00</div>
+                @for (int i = 0; i < 7; i++)
+                {
+                    var currentSlot = startOfWeek.AddDays(i).AddHours(h);
+                    
+					// ni là getDateAndTimeFromCell(currentSlot) để tạo lịch mới khi click vào ô giờ trống
+                    <div class="hour-cell" onclick="if(event.target==this) location.href='@Url.Action("Create")?startTime=@currentSlot.ToString("yyyy-MM-ddTHH:mm")'">
+
+                        @foreach (var appt in Model.Where(a => a.StartTime.Date == currentSlot.Date && a.StartTime.Hour == h))
+                        {
+                            var durationMinutes = (appt.EndTime - appt.StartTime).TotalMinutes;
+                            var height = (durationMinutes * 80.0) / 60.0;
+                            var topOffset = (appt.StartTime.Minute * 80.0) / 60.0;
+
+                            <div class="appt-item @(appt.IsGroup ? "appt-group" : "appt-personal")"
+                                 style="height: @(height)px; top: @(topOffset)px;"
+                                 onclick="event.stopPropagation();"
+                                 title="@appt.Name - @appt.Location">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <span class="fw-bold" style="flex: 1; word-break: break-word; line-height: 1.2;">@appt.Name</span>
+                                    @if (appt.Reminders != null && appt.Reminders.Any()) 
+                                    {
+                                        <i class="bi bi-bell-fill ms-1 text-warning" style="font-size: 0.7rem; flex-shrink: 0;" title="Có nhắc nhở"></i>
+                                    }
+                                </div>
+                                <span style="font-size: 0.65rem; margin-top: 2px; word-break: break-word; line-height: 1.2;"><i class="bi bi-geo-alt-fill"></i> @(string.IsNullOrEmpty(appt.Location) ? "Chưa có" : appt.Location)</span>
+                                <span style="font-size: 0.65rem; margin-top: 2px; word-break: break-word; line-height: 1.2;"><i class="bi bi-clock"></i> @appt.StartTime.ToString("HH:mm") - @appt.EndTime.ToString("HH:mm")</span>
+                            </div>
+                        }
+                    </div>
+                }
+            }
+        </div>
+    </div>
+</div>
+
+<script>
+        // Hàm bật/tắt dropdown và xóa số thông báo
+    //gửi dữ liệu ngầm (AJAX) về máy chủ mà không làm tải lại trang, đó là hàm:
+    async function toggleReminderList() {
+        const dropdown = document.getElementById('reminderDropdown');
+        const countBadge = document.getElementById('reminderCount');
+
+        // Nếu đang mở dropdown
+        if (dropdown.style.display === 'none' || dropdown.style.display === '') {
+            dropdown.style.display = 'block';
+
+            // Nếu có thông báo chưa đọc (badge đang hiện)
+            if (countBadge.style.display !== 'none') {
+                // 1. Ẩn ngay lập tức trên giao diện cho mượt
+                countBadge.style.display = 'none';
+
+                // 2. Gọi API báo cho Server là Nhân đã xem hết rồi
+                try {
+                    await fetch('/Calendar/MarkAsRead', { method: 'POST' });
+                } catch (e) { console.error("Lỗi cập nhật trạng thái đã xem:", e); }
+            }
+        } else {
+            dropdown.style.display = 'none';
+        }
+    }
+
+    // Hàm cập nhật danh sách (vẫn giữ lịch sử bên trong)
+    async function updateReminders() {
+        try {
+            const response = await fetch('/Calendar/GetReminders');
+            if (!response.ok) return;
+
+            const data = await response.json(); // Data này sẽ có { count: x, list: [...] }
+            const list = document.getElementById('reminderList');
+            const countBadge = document.getElementById('reminderCount');
+
+            // Hiển thị số lượng CHƯA ĐỌC
+            if (data.unreadCount > 0) {
+                countBadge.innerText = data.unreadCount;
+                countBadge.style.display = 'flex';
+            } else {
+                countBadge.style.display = 'none';
+            }
+
+            // Hiển thị danh sách (BAO GỒM CẢ LỊCH SỬ)
+            if (data.allReminders && data.allReminders.length > 0) {
+                list.innerHTML = data.allReminders.map(r => `
+                    <li class="list-group-item p-3 border-0 border-bottom ${r.isRead ? 'opacity-75' : 'bg-info bg-opacity-10'}">
+                        <div class="d-flex justify-content-between align-items-start mb-1">
+                            <div class="fw-bold text-dark small" style="word-break: break-word;">
+                                <i class="bi bi-bell-fill ${r.isRead ? 'text-secondary' : 'text-warning'} me-1"></i> ${r.appointmentName}
+                            </div>
+                            ${!r.isRead ? '<span class="badge bg-danger p-1 rounded-circle mt-1" style="width:8px; height:8px; flex-shrink: 0; margin-left: 10px;"> </span>' : ''}
+                        </div>
+                        <div class="text-muted mt-1" style="font-size: 0.8rem; word-break: break-word;">
+                            <i class="bi bi-geo-alt-fill text-danger me-1"></i> ${r.location}
+                        </div>
+                        <div class="text-primary fw-bold mt-1" style="font-size: 0.8rem;">
+                            <i class="bi bi-clock me-1"></i> ${r.startTime} - ${r.endTime}
+                        </div>
+                    </li>
+                `).join('');
+            } else {
+                list.innerHTML = '<li class="list-group-item text-muted text-center py-4 small">Không có nhắc nhở</li>';
+            }
+        } catch (e) { console.error("Lỗi cập nhật:", e); }
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+        updateReminders();
+        setInterval(updateReminders, 30000);
+
+        // Đã gỡ bỏ tính năng tự động cuộn (scrollIntoView) theo yêu cầu 
+        // để trang luôn giữ ở trên cùng khi vừa tải xong.
+    });
+
+    window.onclick = function(event) {
+        if (!event.target.closest('#reminderBell') && !event.target.closest('#reminderDropdown')) {
+            document.getElementById('reminderDropdown').style.display = 'none';
+        }
+    }
+</script>

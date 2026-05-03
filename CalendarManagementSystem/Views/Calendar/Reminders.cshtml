@@ -1,0 +1,38 @@
+﻿@model IEnumerable<CalendarManagementSystem.Models.Appointment>
+
+<div class="container py-4">
+    <h3 class="fw-bold mb-4"><i class="bi bi-bell-fill text-warning"></i> Lịch hẹn sắp tới</h3>
+
+    @if (!Model.Any())
+    {
+        <div class="alert alert-light border shadow-sm">
+            Bạn không có lịch hẹn nào trong 24 giờ tới.
+        </div>
+    }
+    else
+    {
+        <div class="row">
+            @foreach (var item in Model)
+            {
+                var diff = item.StartTime - DateTime.Now;
+                var colorClass = diff.TotalHours < 2 ? "border-danger" : "border-primary";
+
+                <div class="col-md-6 mb-3">
+                    <div class="card shadow-sm border-start border-4 @colorClass">
+                        <div class="card-body">
+                            <h5 class="card-title fw-bold text-dark">@item.Name</h5>
+                            <p class="card-text mb-1"><i class="bi bi-clock"></i> <strong>Bắt đầu:</strong> @item.StartTime.ToString("HH:mm - dd/MM")</p>
+                            <p class="card-text mb-1"><i class="bi bi-geo-alt"></i> <strong>Địa điểm:</strong> @item.Location</p>
+                            <div class="mt-2">
+                                <span class="badge @(item.IsGroup ? "bg-success" : "bg-primary")">
+                                    @(item.IsGroup ? "Lịch nhóm" : "Cá nhân")
+                                </span>
+                                <span class="text-muted small ms-2">Còn khoảng @((int)diff.TotalHours) giờ @(diff.Minutes) phút</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>

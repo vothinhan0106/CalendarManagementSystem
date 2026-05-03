@@ -1,0 +1,432 @@
+@model CalendarManagementSystem.Models.Appointment
+
+<style>
+    /* 1. Modal thông báo xung đột ở giữa màn hình */
+    #conflictOverlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.6);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        z-index: 9999;
+    }
+
+    .conflict-card {
+        background: white;
+        padding: 2.5rem 2rem 2rem;
+        border-radius: 24px;
+        max-width: 450px;
+        width: 90%;
+        text-align: center;
+        position: relative;
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35); /* Đổ bóng sâu hơn cho sang trọng */
+        animation: popUp 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        border: 1px solid rgba(0, 0, 0, 0.05);
+    }
+
+    .btn-close-modal {
+        position: absolute;
+        top: 20px;
+        right: 20px;
+        background: #f1f5f9;
+        border: none;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        color: #1e293b; /* Darker black/blue for visibility */
+        transition: all 0.2s;
+        font-weight: bold;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+
+    .btn-close-modal:hover {
+        background: #ef4444; /* Turns red on hover */
+        color: white;
+        transform: rotate(90deg);
+    }
+
+    @@keyframes popUp {
+        from {
+            transform: scale(0.7);
+            opacity: 0;
+        }
+
+        to {
+            transform: scale(1);
+            opacity: 1;
+        }
+    }
+
+    /* 2. Hiệu ứng rung và báo đỏ khi có lỗi */
+    .field-validation-error {
+        color: #e74a3b;
+        font-size: 0.8rem;
+        font-weight: 600;
+        margin-top: 5px;
+        display: block;
+        animation: shake 0.2s ease-in-out 0s 2;
+    }
+
+    @@keyframes shake {
+        0%, 100% {
+            margin-left: 0;
+        }
+
+        25% {
+            margin-left: 0.5rem;
+        }
+
+        75% {
+            margin-left: -0.5rem;
+        }
+    }
+
+    .input-validation-error {
+        border: 1.5px solid #e74a3b !important;
+        background-color: #fff8f8 !important;
+    }
+
+    .btn-save:hover {
+        transform: scale(1.03);
+        box-shadow: 0 8px 20px rgba(78, 115, 223, 0.3);
+    }
+
+    /* 3. Custom UI Đặt lịch (Trắng xanh nhạt) */
+    .booking-card {
+        background: #ffffff;
+        border: none;
+        border-top: 5px solid #38bdf8; /* light blue */
+        border-radius: 1.5rem; /* Bo tròn hơn */
+        box-shadow: 0 20px 45px rgba(56, 189, 248, 0.25); /* Đổ bóng mạnh hơn */
+    }
+    .booking-icon-wrapper {
+        background: linear-gradient(135deg, #e0f2fe, #bae6fd);
+        width: 80px;
+        height: 80px;
+        line-height: 80px;
+        border-radius: 50%;
+        margin: 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .booking-icon {
+        font-size: 2.5rem;
+        color: #0284c7;
+    }
+    .input-group-text-custom {
+        background-color: #f0f9ff !important;
+        border: 1px solid #bae6fd !important;
+        color: #0284c7 !important;
+    }
+    .form-control-custom {
+        border: 1px solid #bae6fd !important;
+        background-color: #ffffff !important;
+    }
+    .form-control-custom:focus {
+        border-color: #7dd3fc !important;
+        box-shadow: 0 0 0 0.25rem rgba(56, 189, 248, 0.25) !important;
+    }
+    .btn-primary-custom {
+        background: linear-gradient(135deg, #38bdf8, #0284c7);
+        border: none;
+        color: white;
+    }
+    .btn-primary-custom:hover {
+        background: linear-gradient(135deg, #0284c7, #0369a1);
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(2, 132, 199, 0.3);
+    }
+    .validation-label {
+        font-size: 0.85rem;
+        color: #ef4444;
+        margin-top: 0.3rem;
+        display: block;
+        font-weight: 500;
+    }
+</style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+
+<div class="container py-5">
+    @* --- MODAL CẢNH BÁO XUNG ĐỘT --- *@
+    @if (ViewBag.ShowConflictWarning == true)
+    {
+        <div id="conflictOverlay">
+            <div class="conflict-card">
+                <button type="button" class="btn-close-modal" onclick="document.getElementById('conflictOverlay').remove()" title="Đóng">
+                    <i class="fas fa-times"></i>
+                </button>
+
+                <div class="mb-3">
+                    @if (ViewBag.IsSameGroup == true)
+                    {
+                        <div class="booking-icon-wrapper mb-3" style="background: #e0f2fe;">
+                            <i class="fas fa-users" style="font-size: 2rem; color: #0284c7;"></i>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="booking-icon-wrapper mb-3" style="background: #fee2e2;">
+                            <i class="fas fa-exclamation-triangle" style="font-size: 2rem; color: #ef4444;"></i>
+                        </div>
+                    }
+                </div>
+
+                <h4 class="fw-bold mb-3" style="color: #0f172a;">
+                    @(ViewBag.IsSameGroup == true ? "Phát hiện cuộc họp nhóm!" : "Xung đột lịch trình!")
+                </h4>
+
+                <p class="text-muted small">
+                    @if (ViewBag.IsSameGroup == true)
+                    {
+                        <span>Bạn ơi, cuộc họp nhóm <b>"@ViewBag.ConflictName"</b> đã tồn tại với cùng thời gian này tại <b>"@ViewBag.ConflictLocation"</b>. Bạn có muốn gia nhập vào nhóm này luôn không?</span>
+                    }
+                    else
+                    {
+                        <span>Thời gian này bạn đã có lịch rồi. Bạn muốn thay thế lịch cũ hay chọn giờ khác?</span>
+                    }
+                </p>
+
+                <div class="d-grid gap-3 mt-4">
+                    @if (ViewBag.IsSameGroup == true)
+                    {
+                        <button type="button" class="btn btn-primary-custom rounded-pill fw-bold py-3 shadow-sm" onclick="submitJoinGroup()">
+                            <i class="bi bi-person-plus-fill me-2"></i> Đồng ý tham gia nhóm
+                        </button>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn-danger rounded-pill fw-bold py-3 shadow-sm" style="background: #ef4444; border: none;" onclick="submitOverwrite()">
+                            <i class="bi bi-arrow-repeat me-2"></i> Thay thế cuộc hẹn cũ
+                        </button>
+                    }
+
+                    <button type="button" class="btn btn-light rounded-pill fw-bold py-3 border" style="background: #f8fafc; color: #475569;" onclick="document.getElementById('conflictOverlay').remove()">
+                        Để mình chọn lại
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+
+    <div class="row justify-content-center">
+        <div class="col-md-7 col-lg-6">
+            <div class="card booking-card p-2">
+                <div class="card-body">
+                    <div class="text-center mb-4">
+                        <div class="booking-icon-wrapper mb-3">
+                            <i class="bi bi-plus-lg booking-icon" style="font-size: 2rem;"></i>
+                        </div>
+                        <h4 class="fw-bold text-dark mb-1">Tạo lịch hẹn mới</h4>
+                        <p class="text-muted small">Kiểm tra kỹ thời gian trước khi lưu nhé</p>
+                    </div>
+
+                    <form asp-action="Create" method="post" id="appointmentForm">
+                        @* Hidden fields để xử lý logic *@
+                        <input type="hidden" name="forceOverwrite" id="forceOverwrite" value="false" />
+                        <input type="hidden" asp-for="IsGroup" />
+                        <input type="hidden" name="joinExisting" id="joinExisting" value="false" />
+
+                        @* Tên cuộc hẹn *@
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold" style="color: #0284c7;">Tên cuộc hẹn <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text input-group-text-custom rounded-start-3"><i class="bi bi-pencil-square"></i></span>
+                                <input asp-for="Name" id="nameInput" class="form-control form-control-custom py-2" placeholder="Ví dụ: Họp dự án..." />
+                            </div>
+                            <span asp-validation-for="Name" class="validation-label"></span>
+                        </div>
+
+                        @* Địa điểm *@
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold" style="color: #0284c7;">Địa điểm <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text input-group-text-custom rounded-start-3"><i class="bi bi-geo-alt-fill text-danger"></i></span>
+                                <input asp-for="Location" id="locationInput" class="form-control form-control-custom py-2" placeholder="Ví dụ: Phòng họp A..." />
+                            </div>
+                            <span asp-validation-for="Location" class="validation-label"></span>
+                        </div>
+
+                        @* Thời gian 24h *@
+                        <div class="row mb-4">
+                            <div class="col-6">
+                                <label class="form-label small fw-bold" style="color: #0284c7;">Thời gian bắt đầu<span class="text-danger">*</span></label>
+                                <div class="input-group shadow-sm rounded-3">
+                                    <span class="input-group-text input-group-text-custom rounded-start-3" style="cursor: pointer" onclick="document.getElementById('startTime')._flatpickr.open()">
+                                        <i class="bi bi-calendar-event"></i>
+                                    </span>
+                                    <input asp-for="StartTime" type="datetime-local" step="60" lang="en-GB"
+                                           class="form-control form-control-custom py-2 text-center fw-medium" id="startTime" required />
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-bold" style="color: #0284c7;">Thời gian kết thúc<span class="text-danger">*</span></label>
+                                <div class="input-group shadow-sm rounded-3">
+                                    <span class="input-group-text input-group-text-custom rounded-start-3" style="cursor: pointer" onclick="document.getElementById('endTime')._flatpickr.open()">
+                                        <i class="bi bi-clock-history text-danger"></i>
+                                    </span>
+                                    <input asp-for="EndTime" type="datetime-local" step="60" lang="en-GB"
+                                           class="form-control form-control-custom py-2 text-center fw-medium" id="endTime" required />
+                                </div>
+                                <span asp-validation-for="EndTime" class="validation-label" id="error-EndTime"></span>
+                            </div>
+                        </div>
+
+                        @* Nhắc nhở *@
+                        <div class="mb-4">
+                            <div class="p-3 rounded-4 shadow-sm" style="background-color: #f0f9ff; border: 1px solid #bae6fd;">
+                                <div class="form-check form-switch d-flex align-items-center">
+                                    <input class="form-check-input me-3" type="checkbox" id="isReminderEnabled" name="isReminderEnabled" value="true" onchange="toggleReminderOptions()" @(Model.IsReminderEnabled ? "checked" : "")>
+                                    <label class="form-check-label fw-bold mb-0" for="isReminderEnabled" style="color: #0284c7;">
+                                        <i class="bi bi-bell-fill me-1"></i> Bật nhắc nhở
+                                    </label>
+                                </div>
+                                <div id="reminderOptions" class="mt-3 ps-5" style="display: none;">
+                                    <label class="form-label small fw-bold" style="color: #0369a1;">Báo trước:</label>
+                                    <select name="remindBeforeMinutes" class="form-select form-select-sm rounded-pill border-0 shadow-sm" style="max-width: 150px; background-color: #ffffff; color: #0284c7;">
+                                        <option value="15" selected="@(Model.RemindBeforeMinutes == 15)">15 phút</option>
+                                        <option value="30" selected="@(Model.RemindBeforeMinutes == 30)">30 phút</option>
+                                        <option value="60" selected="@(Model.RemindBeforeMinutes == 60)">1 tiếng</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary-custom rounded-pill py-2 fw-bold shadow-sm">
+                                <i class="bi bi-check-circle-fill me-1"></i> Lưu Lịch Hẹn
+                            </button>
+                            <a asp-action="Index" class="btn btn-link text-muted btn-sm text-decoration-none text-center">Quay lại danh sách</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <script>
+        // Hàm kích hoạt ghi đè khi Nhân chọn Thay thế
+        function submitOverwrite() {
+            document.getElementById('forceOverwrite').value = "true";
+            // Gỡ bỏ check logic onsubmit để gửi thẳng
+            const form = document.getElementById('appointmentForm');
+            form.onsubmit = null;
+            form.submit();
+        }
+
+        function submitJoinGroup() {
+            document.getElementById('joinExisting').value = "true";
+            const form = document.getElementById('appointmentForm');
+            form.onsubmit = null;
+            form.submit();
+        }
+
+        window.onload = function() {
+            toggleReminderOptions();
+
+            // Khởi tạo flatpickr để ép định dạng 24h
+            flatpickr("#startTime", {
+                enableTime: true,
+                time_24hr: true,
+                dateFormat: "Y-m-d\\TH:i",
+                altInput: true,
+                altInputClass: "form-select form-control-custom py-2 text-center fw-medium cursor-pointer",
+                altFormat: "Y-m-d H:i",
+                onChange: function(selectedDates, dateStr, instance) {
+                    // Cập nhật giá trị endTime khi startTime thay đổi
+                    if (selectedDates.length > 0) {
+                        let endVal = new Date(selectedDates[0]);
+                        endVal.setHours(endVal.getHours() + 1);
+                        document.getElementById('endTime')._flatpickr.setDate(endVal);
+                    }
+                }
+            });
+
+            flatpickr("#endTime", {
+                enableTime: true,
+                time_24hr: true,
+                dateFormat: "Y-m-d\\TH:i",
+                altInput: true,
+                altInputClass: "form-select form-control-custom py-2 text-center fw-medium cursor-pointer",
+                altFormat: "Y-m-d H:i"
+            });
+        };
+
+        function toggleReminderOptions() {
+            const isChecked = document.getElementById('isReminderEnabled').checked;
+            document.getElementById('reminderOptions').style.display = isChecked ? 'block' : 'none';
+        }
+
+        // Định dạng HH:mm và làm tròn giây về 0
+        function formatHM(date) {
+            const pad = (n) => (n < 10 ? '0' : '') + n;
+            return date.getFullYear() + '-' +
+                   pad(date.getMonth() + 1) + '-' +
+                   pad(date.getDate()) + '   ' +
+                   pad(date.getHours()) + ':' +
+                   pad(date.getMinutes());
+        }
+
+        // Gợi ý giờ kết thúc tự động đã được chuyển vào sự kiện onChange của flatpickr
+
+
+        // XỬ LÝ LƯU SQL
+		// ni là validatetion phía client, nếu có lỗi sẽ ngăn submit và hiển thị lỗi ngay
+        document.getElementById('appointmentForm').onsubmit = function (e) {
+            let isValid = true;
+            const nameEl = document.getElementById('nameInput');
+            const locEl = document.getElementById('locationInput');
+            const startEl = document.getElementById('startTime');
+            const endEl = document.getElementById('endTime');
+            const endErr = document.getElementById('error-EndTime');
+
+            // Reset UI
+            [nameEl, locEl, startEl, endEl].forEach(el => el.classList.remove('input-validation-error'));
+            if(endErr) endErr.innerText = "";
+
+            // Kiểm tra trống
+            const nameErr = document.querySelector('span[data-valmsg-for="Name"]');
+            const locErr = document.querySelector('span[data-valmsg-for="Location"]');
+            if (nameEl.value.trim() === "") { 
+                nameEl.classList.add('input-validation-error'); 
+                if(nameErr) nameErr.innerText = "Vui lòng nhập tên cuộc hẹn nhé!";
+                isValid = false; 
+            }
+            if (locEl.value.trim() === "") { 
+                locEl.classList.add('input-validation-error'); 
+                if(locErr) locErr.innerText = "Vui lòng nhập địa điểm tổ chức!";
+                isValid = false; 
+            }
+
+            // Logic thời gian
+            const start = new Date(startEl.value);
+            const end = new Date(endEl.value);
+
+            if (isNaN(start) || isNaN(end)) {
+                isValid = false;
+            } else if (end <= start) {
+                endEl.classList.add('input-validation-error');
+                if(endErr) endErr.innerText = "Giờ kết thúc phải lớn hơn giờ bắt đầu (24h) nhé!";
+                isValid = false;
+            }
+
+            if (!isValid) {
+                e.preventDefault();
+                return false;
+            }
+            return true;
+        };
+    </script>
+}
